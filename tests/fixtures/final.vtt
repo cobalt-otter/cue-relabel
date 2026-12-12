@@ -1,0 +1,22 @@
+WEBVTT Museum
+
+NOTE Synthetic test
+This stays in the output.
+
+gallery
+00:01.100 --> 00:03.100 align:start position:20%
+<i>A room</i>
+of maps!
+
+directions
+00:04.100 --> 00:06.100
+二楼有电梯！
+
+window
+00:07.900 --> 00:09.000
+Look outside.
+
+voices
+00:10.000 --> 00:13.000
+I'll wait.
+Come in.

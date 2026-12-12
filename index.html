@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cue Relabel</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="engine.js"></script>
+  <script defer src="sample.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 42 38" width="42" height="38" aria-hidden="true">
+        <path fill="#09645b" d="M1 2h32v9H10L1 19Z"/>
+        <path fill="#c87630" d="M41 36H9v-9h23l9-8Z"/>
+        <path stroke="currentColor" stroke-width="4" d="M12 19h18"/>
+      </svg>
+      Cue Relabel
+    </div>
+    <span class="privacy" data-i="privacy"></span>
+    <button id="language" lang="zh-CN">简体中文</button>
+  </header>
+  <main>
+    <section id="intro">
+      <h1 data-i="title"></h1>
+      <p data-i="about"></p>
+    </section>
+    <noscript>Enable JavaScript to compare files locally. 请启用 JavaScript 来本地对比字幕。</noscript>
+    <section class="files">
+      <label>
+        <span class="number">01</span>
+        <span class="file-label"><strong data-i="reference"></strong><bdi id="referenceName"></bdi></span>
+        <span class="pick" data-i="choose"></span>
+        <input type="file" id="reference" accept=".srt,.vtt" aria-describedby="limits">
+      </label>
+      <label>
+        <span class="number">02</span>
+        <span class="file-label"><strong data-i="edited"></strong><bdi id="editedName"></bdi></span>
+        <span class="pick" data-i="choose"></span>
+        <input type="file" id="edited" accept=".srt,.vtt" aria-describedby="limits">
+      </label>
+    </section>
+    <div class="bar">
+      <span id="limits" data-i="limits"></span>
+      <button id="sample" data-i="sample"></button>
+      <button id="reset" data-i="reset"></button>
+    </div>
+    <p id="error" role="alert"></p>
+    <p id="status" role="status"></p>
+    <section id="review" hidden>
+      <div class="toolbar">
+        <h2 data-i="review"></h2>
+        <label><span data-i="filter"></span>
+          <select id="filter">
+            <option value="all" data-i="all"></option>
+            <option value="ready" data-i="ready"></option>
+            <option value="blank" data-i="blank"></option>
+            <option value="selected" data-i="selected"></option>
+          </select>
+        </label>
+        <button id="preview" aria-controls="result" aria-expanded="false"></button>
+        <button id="download" class="primary" data-i="download"></button>
+      </div>
+      <section id="result" hidden>
+        <div class="bar">
+          <bdi id="filename"></bdi>
+          <span id="segment"></span>
+          <button id="back" data-i="back"></button>
+          <button id="forward" data-i="forward"></button>
+        </div>
+        <pre id="output" tabindex="0" dir="auto"></pre>
+      </section>
+      <p class="hint" data-i="hint"></p>
+      <div id="rows" tabindex="-1"></div>
+      <div class="bar">
+        <span id="range" role="status"></span>
+        <button id="previous" data-i="previous"></button>
+        <button id="next" data-i="next"></button>
+      </div>
+    </section>
+    <details>
+      <summary data-i="rules"></summary>
+      <p data-i="criteria"></p>
+      <p data-i="export"></p>
+    </details>
+  </main>
+</body>
+</html>
