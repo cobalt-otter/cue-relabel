@@ -2,7 +2,7 @@
 
 Restore speaker names after editing subtitles. Open two local SRT or WebVTT files, compare the dialogue side by side and approve individual names. The downloaded copy keeps the edited cues, timestamps, line breaks and formatting.
 
-[简体中文快速开始](#简体中文快速开始) · [Comparison with other tools](PRIOR-ART.md) · [Checks and fixtures](TESTING.md) · [MIT](LICENSE)
+[简体中文快速开始](#简体中文快速开始) · [Comparison with other tools](PRIOR-ART.md) · [Checks and fixtures](TESTING.md) · [MITNC-1.0](LICENSE)
 
 ## Quick start
 
@@ -45,3 +45,5 @@ Use UTF-8, up to 5 MiB, 50,000 cues and 300,000 lines per file. SRT accepts numb
 The page reads only files you select. It uses no media, account, server, model, analytics or browser storage. User text is displayed literally. The browser saves a UTF-8 copy with a sanitized filename ending in `-relabeled.srt` or `-relabeled.vtt`. The app never writes to either input. Your browser may retain downloaded files and download history.
 
 No install or build is needed. Node and Playwright are only for [testing](TESTING.md).
+
+本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。

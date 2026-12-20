@@ -1,7 +1,7 @@
 {
   "name": "cue-relabel",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "test": "node --test tests/engine.test.js tests/review.test.js",
     "test:browser": "node tests/browser.cjs",
