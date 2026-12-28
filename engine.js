@@ -207,6 +207,78 @@
     return pieces.join('');
   }
 
+  function verifyExport(edited, rows, selected, outputText) {
+    try {
+      if (!edited || !Array.isArray(edited.cues) || typeof edited.text !== 'string' ||
+          typeof outputText !== 'string' || !selected || typeof selected.has !== 'function') {
+        return { ok: false, reason: 'parse' };
+      }
+      let reparsed;
+      try {
+        reparsed = parse(outputText, edited.format);
+      } catch {
+        return { ok: false, reason: 'parse' };
+      }
+      const gotCues = reparsed.cues;
+      const count = edited.cues.length;
+      if (gotCues.length !== count) return { ok: false, reason: 'count' };
+
+      for (let i = 0; i < count; i++) {
+        const oc = edited.cues[i];
+        const gc = gotCues[i];
+        if (gc.start !== oc.start || gc.end !== oc.end) {
+          return { ok: false, reason: 'timing', index: i };
+        }
+      }
+
+      let labeled = 0;
+      for (let i = 0; i < count; i++) {
+        const oc = edited.cues[i];
+        const gc = gotCues[i];
+        const row = Array.isArray(rows) ? rows[i] : undefined;
+        const shouldWrap = selected.has(i) && row?.index === i && row.reason === 'ready' &&
+          row.speaker && safeName(row.speaker);
+        const expected = shouldWrap
+          ? (edited.format === 'vtt'
+            ? `<v ${row.speaker}>${oc.text}</v>`
+            : `${row.speaker}: ${oc.text}`)
+          : oc.text;
+        if (shouldWrap) labeled++;
+        if (gc.text === expected) continue;
+
+        if (!shouldWrap) {
+          const gotPrefix = edited.format === 'vtt'
+            ? /^<v(?:[ \t]|>)/i.test(gc.text)
+            : /^[^:\r\n]+: /.test(gc.text);
+          const srcPrefix = edited.format === 'vtt'
+            ? /^<v(?:[ \t]|>)/i.test(oc.text)
+            : /^[^:\r\n]+: /.test(oc.text);
+          return { ok: false, reason: gotPrefix && !srcPrefix ? 'prefix' : 'text' };
+        }
+        const prefix = edited.format === 'vtt' ? `<v ${row.speaker}>` : `${row.speaker}: `;
+        const envelope = gc.text.startsWith(prefix) &&
+          (edited.format !== 'vtt' || gc.text.endsWith('</v>'));
+        return { ok: false, reason: envelope ? 'text' : 'prefix' };
+      }
+
+      for (let i = 0; i <= count; i++) {
+        const srcStart = i === 0 ? 0 : edited.cues[i - 1].to;
+        const gotStart = i === 0 ? 0 : gotCues[i - 1].to;
+        const srcGap = i === count
+          ? edited.text.slice(srcStart)
+          : edited.text.slice(srcStart, edited.cues[i].from);
+        const gotGap = i === count
+          ? outputText.slice(gotStart)
+          : outputText.slice(gotStart, gotCues[i].from);
+        if (srcGap !== gotGap) return { ok: false, reason: 'structure', index: i };
+      }
+      return { ok: true, cues: count, labeled };
+    } catch {
+      return { ok: false, reason: 'parse' };
+    }
+  }
+
+
   function summary(rows, selected) {
     if (!Array.isArray(rows)) throw new Error('Expected review rows');
     const byReason = Object.create(null);
@@ -231,7 +303,7 @@
     };
   }
 
-  const api = { parse, review, render, summary };
+  const api = { parse, review, render, summary, verifyExport };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CueRelabel = api;
 })(globalThis);

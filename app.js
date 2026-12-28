@@ -21,6 +21,7 @@
     extension: 'Choose a file ending in .srt or .vtt.', size: 'The file exceeds 5 MiB.',
     read: 'Could not read this file. Choose a readable local copy.', encoding: 'Save the file as UTF-8 and try again.',
     parse: 'Check the subtitle structure and file extension.', fail: 'Could not process the subtitles. Check both files and try again.',
+    exportVerifyFailed: 'Export check failed. Review your selections and try again.',
     reasons: {
       existing: 'Already labeled', overlap: 'Overlapping cues', split: 'One reference split across cues',
       merge: 'Multiple reference cues at this time', repeated: 'Repeated dialogue', unmatched: 'No cue at this time',
@@ -48,6 +49,7 @@
     extension: '请选择扩展名为 .srt 或 .vtt 的文件。', size: '文件超过 5 MiB。',
     read: '无法读取文件，请选择可读取的本地副本。', encoding: '请将文件另存为 UTF-8 后重试。',
     parse: '请检查字幕格式和扩展名。', fail: '无法处理字幕，请检查两份文件后重试。',
+    exportVerifyFailed: '导出前自检未通过，请检查勾选后重试。',
     reasons: {
       existing: '已有说话人', overlap: '字幕时间重叠', split: '一条参考字幕被拆分',
       merge: '该时段有多条参考字幕', repeated: '台词重复', unmatched: '该时段无对应字幕',
@@ -292,8 +294,13 @@
   $('download').onclick = () => {
     if (!rows || !selected.size) return;
     try {
+      const text = render();
+      if (!window.CueRelabel.verifyExport(tracks.edited.track, rows, selected, text).ok) {
+        $('error').textContent = t.exportVerifyFailed;
+        return;
+      }
       const link = document.createElement('a');
-      const url = URL.createObjectURL(new Blob([render()], {type: 'text/plain;charset=utf-8'}));
+      const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       link.href = url;
       link.download = filename();

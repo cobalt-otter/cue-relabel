@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, review, render, summary } = require('../engine.js');
+const { parse, review, render, summary, verifyExport } = require('../engine.js');
 
 const track = (...items) => ({ cues: items.map(([start, end, text]) => ({ start, end, text })) });
 const single = text => track([0, 1000, text]);
@@ -155,4 +155,190 @@ test('summary counts reasons, ranks speakers stably and counts only selected rea
   const empty = summary([], null);
   assert.deepEqual([empty.total, empty.ready, empty.confirmed, empty.pending, empty.speakers.length], [0, 0, 0, 0, 0]);
   assert.deepEqual({ ...empty.byReason }, {});
+});
+
+function verifySrtFixture() {
+  const refText = [
+    '1\n00:00:00,000 --> 00:00:02,000\nLin: Alpha one',
+    '2\n00:00:03,000 --> 00:00:05,000\n阿岚: Beta two',
+    '3\n00:00:06,000 --> 00:00:08,000\nNoor: Gamma three',
+    '4\n00:00:09,000 --> 00:00:11,000\nJo: Different source'
+  ].join('\n\n') + '\n';
+  const editedText = [
+    '1\n00:00:00,000 --> 00:00:02,000\nAlpha one',
+    '2\n00:00:03,000 --> 00:00:05,000\nBeta two',
+    '3\n00:00:06,000 --> 00:00:08,000\nGamma three changed',
+    '4\n00:00:09,000 --> 00:00:11,000\nName: Keep inside'
+  ].join('\n\n') + '\n';
+  const edited = parse(editedText, 'srt');
+  return { edited, rows: review(parse(refText, 'srt'), edited) };
+}
+
+function verifyVttFixture() {
+  const refText = 'WEBVTT\n\n' +
+    '00:00.000 --> 00:02.000\nLin: Alpha one\n\n' +
+    '00:03.000 --> 00:05.000\nNoor: Beta two\n';
+  const editedText = 'WEBVTT\n\nNOTE keep me\n\n' +
+    '00:00.000 --> 00:02.000\nAlpha one\n\n' +
+    '00:03.000 --> 00:05.000\nBeta two\n';
+  const edited = parse(editedText, 'vtt');
+  return { edited, rows: review(parse(refText, 'vtt'), edited) };
+}
+
+test('verifyExport accepts partial SRT selection and counts wrapped cues', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set([0, 1]);
+  const out = render(edited, rows, selected);
+  assert.deepEqual(verifyExport(edited, rows, selected, out), { ok: true, cues: 4, labeled: 2 });
+});
+
+test('verifyExport accepts unselected payload already containing Name: text', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set([0]);
+  const out = render(edited, rows, selected);
+  assert.ok(out.includes('Name: Keep inside'));
+  assert.deepEqual(verifyExport(edited, rows, selected, out), { ok: true, cues: 4, labeled: 1 });
+});
+
+test('verifyExport follows render skip rules for non-ready and missing indices', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set([0, 2, 3, 99]);
+  const out = render(edited, rows, selected);
+  assert.deepEqual(verifyExport(edited, rows, selected, out), { ok: true, cues: 4, labeled: 1 });
+});
+
+test('verifyExport accepts an empty selection with labeled zero', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set();
+  assert.deepEqual(verifyExport(edited, rows, selected, render(edited, rows, selected)),
+    { ok: true, cues: 4, labeled: 0 });
+});
+
+test('verifyExport rejects changed exported speakers with prefix reason', () => {
+  const srt = verifySrtFixture();
+  const srtSelected = new Set([0, 1]);
+  const srtOut = render(srt.edited, srt.rows, srtSelected).replace('Lin: Alpha one', 'Mira: Alpha one');
+  assert.deepEqual(verifyExport(srt.edited, srt.rows, srtSelected, srtOut), { ok: false, reason: 'prefix' });
+
+  const vtt = verifyVttFixture();
+  const vttSelected = new Set([0]);
+  const vttOut = render(vtt.edited, vtt.rows, vttSelected).replace('<v Lin>', '<v Mira>');
+  assert.deepEqual(verifyExport(vtt.edited, vtt.rows, vttSelected, vttOut), { ok: false, reason: 'prefix' });
+});
+
+test('verifyExport rejects double wrapping with text reason', () => {
+  const srt = verifySrtFixture();
+  const srtSelected = new Set([0]);
+  const srtOut = render(srt.edited, srt.rows, srtSelected).replace('Lin: Alpha one', 'Lin: Lin: Alpha one');
+  assert.deepEqual(verifyExport(srt.edited, srt.rows, srtSelected, srtOut), { ok: false, reason: 'text' });
+
+  const vtt = verifyVttFixture();
+  const vttSelected = new Set([0]);
+  const vttOut = render(vtt.edited, vtt.rows, vttSelected)
+    .replace('<v Lin>Alpha one</v>', '<v Lin><v Lin>Alpha one</v></v>');
+  assert.deepEqual(verifyExport(vtt.edited, vtt.rows, vttSelected, vttOut), { ok: false, reason: 'text' });
+});
+
+test('verifyExport rejects a one-byte edit in an unselected cue as text', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set([0]);
+  const out = render(edited, rows, selected).replace('Beta two', 'Beta twO');
+  assert.deepEqual(verifyExport(edited, rows, selected, out), { ok: false, reason: 'text' });
+});
+
+test('verifyExport rejects changed timestamps with timing and index', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set([0]);
+  const out = render(edited, rows, selected)
+    .replace('00:00:03,000 --> 00:00:05,000', '00:00:03,000 --> 00:00:05,500');
+  assert.deepEqual(verifyExport(edited, rows, selected, out), { ok: false, reason: 'timing', index: 1 });
+});
+
+test('verifyExport rejects extra or missing cues with count reason', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set([0]);
+  const out = render(edited, rows, selected);
+  const more = out + '\n5\n00:00:12,000 --> 00:00:13,000\nExtra line\n';
+  assert.deepEqual(verifyExport(edited, rows, selected, more), { ok: false, reason: 'count' });
+  const tail = '\n\n4\n00:00:09,000 --> 00:00:11,000\nName: Keep inside';
+  const fewer = out.slice(0, out.lastIndexOf(tail)) + '\n';
+  assert.deepEqual(verifyExport(edited, rows, selected, fewer), { ok: false, reason: 'count' });
+});
+
+test('verifyExport rejects sequence-number and NOTE edits as structure', () => {
+  const srt = verifySrtFixture();
+  const srtSelected = new Set([0]);
+  const srtOut = render(srt.edited, srt.rows, srtSelected).replace('\n2\n00:00:03,000', '\n42\n00:00:03,000');
+  assert.deepEqual(verifyExport(srt.edited, srt.rows, srtSelected, srtOut),
+    { ok: false, reason: 'structure', index: 1 });
+
+  const vtt = verifyVttFixture();
+  const vttSelected = new Set([0]);
+  const vttOut = render(vtt.edited, vtt.rows, vttSelected).replace('NOTE keep me', 'NOTE changed');
+  assert.deepEqual(verifyExport(vtt.edited, vtt.rows, vttSelected, vttOut),
+    { ok: false, reason: 'structure', index: 0 });
+});
+
+test('verifyExport rejects CRLF versus LF changes as structure', () => {
+  const { edited, rows } = verifyVttFixture();
+  const selected = new Set([0]);
+  const out = render(edited, rows, selected).replace(/\n/g, '\r\n');
+  assert.deepEqual(verifyExport(edited, rows, selected, out),
+    { ok: false, reason: 'structure', index: 0 });
+});
+
+test('verifyExport returns ok:false without throwing when wrapper moves break syntax or text', () => {
+  const { edited, rows } = verifyVttFixture();
+  const selected = new Set([0]);
+  const out = render(edited, rows, selected);
+  const movedAcrossLine = out.replace('\n<v Lin>Alpha one</v>', '<v Lin>\nAlpha one</v>');
+  const movedInsideBody = out.replace('<v Lin>Alpha one</v>', 'Alpha <v Lin>one</v>');
+  assert.deepEqual(verifyExport(edited, rows, selected, movedAcrossLine), { ok: false, reason: 'parse' });
+  assert.doesNotThrow(() => {
+    const res = verifyExport(edited, rows, selected, movedInsideBody);
+    assert.equal(res.ok, false);
+  });
+});
+
+test('verifyExport rejects null output and bad VTT header without leaking text in keys', () => {
+  const { edited, rows } = verifySrtFixture();
+  assert.deepEqual(verifyExport(edited, rows, new Set([0]), null), { ok: false, reason: 'parse' });
+
+  const vtt = verifyVttFixture();
+  const vttSelected = new Set([0]);
+  const out = render(vtt.edited, vtt.rows, vttSelected);
+  const res = verifyExport(vtt.edited, vtt.rows, vttSelected, out.replace('WEBVTT', 'BROKEN SECRET-MARKER'));
+  assert.deepEqual(res, { ok: false, reason: 'parse' });
+  assert.ok(Object.keys(res).every(key => !key.includes('SECRET-MARKER')));
+  assert.ok(!JSON.stringify(res).includes('SECRET-MARKER'));
+});
+
+test('verifyExport matches render for bad row speakers and flags injected bad labels', () => {
+  const { edited, rows } = verifySrtFixture();
+  const badRows = rows.map((row, i) => i === 0 ? { ...row, speaker: 'Bad! Speaker' } : row);
+  const selected = new Set([0]);
+  const badRowOut = render(edited, badRows, selected);
+  assert.deepEqual(verifyExport(edited, badRows, selected, badRowOut), { ok: true, cues: 4, labeled: 0 });
+
+  const injected = render(edited, rows, selected).replace('Lin: Alpha one', 'Bad! Speaker: Alpha one');
+  assert.deepEqual(verifyExport(edited, rows, selected, injected), { ok: false, reason: 'prefix' });
+});
+
+test('verifyExport never mutates inputs and rejects malformed arguments safely', () => {
+  const { edited, rows } = verifySrtFixture();
+  const selected = new Set([0, 2]);
+  const rowsBefore = JSON.stringify(rows);
+  const cuesBefore = edited.cues.map(cue => ({ ...cue }));
+  const textBefore = edited.text;
+  const selectedBefore = [...selected];
+  const out = render(edited, rows, selected);
+
+  assert.equal(verifyExport(edited, rows, selected, undefined).ok, false);
+  assert.equal(verifyExport(null, rows, selected, out).ok, false);
+  assert.equal(verifyExport({ ...edited, cues: 'broken' }, rows, selected, out).ok, false);
+  assert.deepEqual(verifyExport(edited, rows, selected, out), { ok: true, cues: 4, labeled: 1 });
+  assert.equal(JSON.stringify(rows), rowsBefore);
+  assert.deepEqual(edited.cues, cuesBefore);
+  assert.equal(edited.text, textBefore);
+  assert.deepEqual([...selected], selectedBefore);
 });
