@@ -47,3 +47,10 @@ The page reads only files you select. It uses no media, account, server, model, 
 No install or build is needed. Node and Playwright are only for [testing](TESTING.md).
 
 本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。
+
+
+Engine API also exports `summary(rows, selected)` for deterministic reason counts and speaker frequency ranking (ties broken by code-unit order). The web status bar shows the top three suggested speakers alongside confirmed counts using safe `textContent` rendering.
+
+`verifyExport(edited, rows, selected, outputText)` is a pure, non-throwing export check. It re-parses `outputText` in `edited.format`, requires identical cue count and `start`/`end` values, verifies each payload against the exact `render` wrapping predicate and templates, and compares every non-payload gap (using each parse's own `from`/`to` offsets) byte for byte so identifiers, timing-line literals, NOTE blocks, line endings and trailing newlines are preserved. It returns `{ ok: true, cues, labeled }` or `{ ok: false, reason }` with `reason` in `parse`, `count`, `timing`, `text`, `prefix` or `structure`. The Save a copy action runs this check on the exact text to be downloaded and refuses the download with `exportVerifyFailed` if verification fails.
+
+自检 API（中文）：`verifyExport(edited, rows, selected, outputText)` 为纯函数且不向外抛异常；按 `render` 原条件与模板核对正文，并用两次解析各自的 `from`/`to` 偏移逐段比对非正文字节（含序号、NOTE、换行风格与末尾换行）。下载按钮在保存同一文本前执行该自检，失败时显示 `exportVerifyFailed` 并取消本次下载。

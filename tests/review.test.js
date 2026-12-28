@@ -81,3 +81,26 @@ test('CJK punctuation edits match, but also veto duplicated content', () => {
   source.cues.push(line('蓝：你好世界？', 3000));
   assert.equal(review(source, edited)[0].reason, 'repeated');
 });
+
+test('NOTE consumes adjacent non-blank STYLE text and lowercase note acts as cue id', () => {
+  const meta = 'WEBVTT\n\nNOTE comment\nSTYLE\n::cue { color: red }\n\n' +
+    '00:01.000 --> 00:02.000\nHello\n';
+  assert.deepEqual(parse(meta, 'vtt').cues.map(c => c.text), ['Hello']);
+
+  const lower = 'WEBVTT\n\nnote\n00:01.000 --> 00:02.000\nHello\n';
+  assert.deepEqual(parse(lower, 'vtt').cues.map(c => c.text), ['Hello']);
+  assert.throws(() => parse('WEBVTT\n\nnote lowercase\n', 'vtt'), /Missing timing/);
+});
+
+test('review handles partial timing ratio before matching sole overlap', () => {
+  const reference = {
+    cues: [
+      { start: 0, end: 1000, text: 'A: alpha' },
+      { start: 5000, end: 9000, text: 'B: beta' },
+    ],
+  };
+  const edited = { cues: [{ start: 6000, end: 7000, text: 'beta' }] };
+  assert.equal(review(reference, edited)[0].reason, 'timing');
+  edited.cues[0] = { start: 5100, end: 8000, text: 'beta' };
+  assert.equal(review(reference, edited)[0].reason, 'ready');
+});

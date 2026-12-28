@@ -11,6 +11,7 @@
     preview: 'Preview', hide: 'Hide preview', download: 'Save a copy',
     back: 'Earlier text', forward: 'Later text', previous: 'Previous', next: 'Next',
     hint: 'Check a name to add it. Unchecked cues and cues without a suggestion stay as edited.',
+    bySpeaker: 'Top speakers',
     rules: 'How does matching work?',
     criteria: 'Both cues must match after text normalization and share at least 70% of the longer duration. Repeated dialogue, overlapping voices, splits and merges are skipped. Use tracks on the same clock.',
     export: 'Names come from a leading Name: or <v Name>. A heading can look like a name, so check each suggestion. The copy uses Name: in SRT or <v Name>…</v> in VTT. Changing a file clears your choices.',
@@ -20,6 +21,7 @@
     extension: 'Choose a file ending in .srt or .vtt.', size: 'The file exceeds 5 MiB.',
     read: 'Could not read this file. Choose a readable local copy.', encoding: 'Save the file as UTF-8 and try again.',
     parse: 'Check the subtitle structure and file extension.', fail: 'Could not process the subtitles. Check both files and try again.',
+    exportVerifyFailed: 'Export check failed. Review your selections and try again.',
     reasons: {
       existing: 'Already labeled', overlap: 'Overlapping cues', split: 'One reference split across cues',
       merge: 'Multiple reference cues at this time', repeated: 'Repeated dialogue', unmatched: 'No cue at this time',
@@ -37,6 +39,7 @@
     preview: '预览', hide: '收起预览', download: '保存副本',
     back: '上一段', forward: '下一段', previous: '上一页', next: '下一页',
     hint: '勾选姓名即可确认添加。未勾选或没有建议的字幕将保留编辑稿原文。',
+    bySpeaker: '建议较多说话人',
     rules: '如何判断匹配？',
     criteria: '两条字幕的文本经规范化后必须相同，时间交集至少占较长一条时长的 70%。重复台词、多人重叠、拆分和合并均跳过。请使用时间轴同步的字幕。',
     export: '从开头的“姓名：”或 <v 姓名> 读取标签。带冒号的标题也可能被当作姓名，请逐条核对。SRT 副本添加“姓名: ”，VTT 添加 <v 姓名>…</v>。更换文件会清空勾选。',
@@ -46,6 +49,7 @@
     extension: '请选择扩展名为 .srt 或 .vtt 的文件。', size: '文件超过 5 MiB。',
     read: '无法读取文件，请选择可读取的本地副本。', encoding: '请将文件另存为 UTF-8 后重试。',
     parse: '请检查字幕格式和扩展名。', fail: '无法处理字幕，请检查两份文件后重试。',
+    exportVerifyFailed: '导出前自检未通过，请检查勾选后重试。',
     reasons: {
       existing: '已有说话人', overlap: '字幕时间重叠', split: '一条参考字幕被拆分',
       merge: '该时段有多条参考字幕', repeated: '台词重复', unmatched: '该时段无对应字幕',
@@ -93,9 +97,12 @@
     $('sample').disabled = loaded.length > 0;
     $('intro').hidden = !!rows;
     if (rows) {
+      const stats = window.CueRelabel.summary(rows, selected);
+      const top = stats.speakers.slice(0, 3).map(item => item.speaker + ' ' + item.count).join(', ');
       $('status').textContent = [sample ? t.example : '', t.total + ' ' + rows.length,
-        t.ready + ' ' + suggestions, t.blank + ' ' + (rows.length - suggestions),
-        t.selected + ' ' + selected.size].filter(Boolean).join('  ·  ');
+        t.ready + ' ' + stats.ready, t.blank + ' ' + (rows.length - stats.ready),
+        t.selected + ' ' + stats.confirmed,
+        top ? t.bySpeaker + ': ' + top : ''].filter(Boolean).join('  ·  ');
     } else {
       $('status').textContent = errors.length || !loaded.length ? '' :
         loaded.some(role => !tracks[role].track) ? t.pending : t.waiting;
@@ -287,8 +294,13 @@
   $('download').onclick = () => {
     if (!rows || !selected.size) return;
     try {
+      const text = render();
+      if (!window.CueRelabel.verifyExport(tracks.edited.track, rows, selected, text).ok) {
+        $('error').textContent = t.exportVerifyFailed;
+        return;
+      }
       const link = document.createElement('a');
-      const url = URL.createObjectURL(new Blob([render()], {type: 'text/plain;charset=utf-8'}));
+      const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       link.href = url;
       link.download = filename();
