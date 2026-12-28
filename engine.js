@@ -207,7 +207,31 @@
     return pieces.join('');
   }
 
-  const api = { parse, review, render };
+  function summary(rows, selected) {
+    if (!Array.isArray(rows)) throw new Error('Expected review rows');
+    const byReason = Object.create(null);
+    const freq = new Map();
+    let confirmed = 0;
+    for (const r of rows) {
+      byReason[r.reason] = (byReason[r.reason] || 0) + 1;
+      if (r.reason === 'ready' && r.speaker) {
+        freq.set(r.speaker, (freq.get(r.speaker) || 0) + 1);
+        if (selected && selected.has(r.index)) confirmed++;
+      }
+    }
+    const speakers = [...freq].map(([speaker, count]) => ({ speaker, count }))
+      .sort((a, b) => b.count - a.count || (a.speaker < b.speaker ? -1 : a.speaker > b.speaker));
+    return {
+      total: rows.length,
+      byReason,
+      ready: byReason.ready || 0,
+      confirmed,
+      pending: rows.length - confirmed,
+      speakers,
+    };
+  }
+
+  const api = { parse, review, render, summary };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CueRelabel = api;
 })(globalThis);

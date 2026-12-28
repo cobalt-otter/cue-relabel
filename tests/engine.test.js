@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, review, render } = require('../engine.js');
+const { parse, review, render, summary } = require('../engine.js');
 
 const track = (...items) => ({ cues: items.map(([start, end, text]) => ({ start, end, text })) });
 const single = text => track([0, 1000, text]);
@@ -127,4 +127,32 @@ test('large malformed tag prefixes abstain and parser limits give a line', () =>
     assert.equal(outcome(prefix + 'Hello', 'Hello').speaker, null);
   }
   assert.throws(() => parse('x'.repeat(8 * 1024 * 1024 + 1), 'srt'), { line: 1 });
+});
+
+test('summary counts reasons, ranks speakers stably and counts only selected ready rows', () => {
+  const rows = [
+    { index: 0, reason: 'ready', speaker: 'Lin' },
+    { index: 1, reason: 'ready', speaker: '阿岚' },
+    { index: 2, reason: 'ready', speaker: 'Lin' },
+    { index: 3, reason: 'ready', speaker: 'Noor' },
+    { index: 4, reason: 'unmatched', speaker: null },
+    { index: 5, reason: 'unmatched', speaker: null },
+  ];
+  const selected = new Set([0, 1, 4]);
+  const s = summary(rows, selected);
+  assert.equal(s.total, 6);
+  assert.equal(s.ready, 4);
+  assert.equal(s.confirmed, 2);
+  assert.equal(s.pending, 4);
+  assert.equal(s.byReason.unmatched, 2);
+  assert.deepEqual(s.speakers, [
+    { speaker: 'Lin', count: 2 },
+    { speaker: 'Noor', count: 1 },
+    { speaker: '阿岚', count: 1 },
+  ]);
+  // Tie-break for equal counts is deterministic code-unit order, independent of input order.
+  assert.deepEqual(summary(rows.slice().reverse(), selected).speakers, s.speakers);
+  const empty = summary([], null);
+  assert.deepEqual([empty.total, empty.ready, empty.confirmed, empty.pending, empty.speakers.length], [0, 0, 0, 0, 0]);
+  assert.deepEqual({ ...empty.byReason }, {});
 });

@@ -47,3 +47,6 @@ The page reads only files you select. It uses no media, account, server, model, 
 No install or build is needed. Node and Playwright are only for [testing](TESTING.md).
 
 本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。
+
+
+Engine API also exports `summary(rows, selected)` for deterministic reason counts and speaker frequency ranking (ties broken by code-unit order). The web status bar shows the top three suggested speakers alongside confirmed counts using safe `textContent` rendering.

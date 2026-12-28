@@ -11,6 +11,7 @@
     preview: 'Preview', hide: 'Hide preview', download: 'Save a copy',
     back: 'Earlier text', forward: 'Later text', previous: 'Previous', next: 'Next',
     hint: 'Check a name to add it. Unchecked cues and cues without a suggestion stay as edited.',
+    bySpeaker: 'Top speakers',
     rules: 'How does matching work?',
     criteria: 'Both cues must match after text normalization and share at least 70% of the longer duration. Repeated dialogue, overlapping voices, splits and merges are skipped. Use tracks on the same clock.',
     export: 'Names come from a leading Name: or <v Name>. A heading can look like a name, so check each suggestion. The copy uses Name: in SRT or <v Name>…</v> in VTT. Changing a file clears your choices.',
@@ -37,6 +38,7 @@
     preview: '预览', hide: '收起预览', download: '保存副本',
     back: '上一段', forward: '下一段', previous: '上一页', next: '下一页',
     hint: '勾选姓名即可确认添加。未勾选或没有建议的字幕将保留编辑稿原文。',
+    bySpeaker: '建议较多说话人',
     rules: '如何判断匹配？',
     criteria: '两条字幕的文本经规范化后必须相同，时间交集至少占较长一条时长的 70%。重复台词、多人重叠、拆分和合并均跳过。请使用时间轴同步的字幕。',
     export: '从开头的“姓名：”或 <v 姓名> 读取标签。带冒号的标题也可能被当作姓名，请逐条核对。SRT 副本添加“姓名: ”，VTT 添加 <v 姓名>…</v>。更换文件会清空勾选。',
@@ -93,9 +95,12 @@
     $('sample').disabled = loaded.length > 0;
     $('intro').hidden = !!rows;
     if (rows) {
+      const stats = window.CueRelabel.summary(rows, selected);
+      const top = stats.speakers.slice(0, 3).map(item => item.speaker + ' ' + item.count).join(', ');
       $('status').textContent = [sample ? t.example : '', t.total + ' ' + rows.length,
-        t.ready + ' ' + suggestions, t.blank + ' ' + (rows.length - suggestions),
-        t.selected + ' ' + selected.size].filter(Boolean).join('  ·  ');
+        t.ready + ' ' + stats.ready, t.blank + ' ' + (rows.length - stats.ready),
+        t.selected + ' ' + stats.confirmed,
+        top ? t.bySpeaker + ': ' + top : ''].filter(Boolean).join('  ·  ');
     } else {
       $('status').textContent = errors.length || !loaded.length ? '' :
         loaded.some(role => !tracks[role].track) ? t.pending : t.waiting;
